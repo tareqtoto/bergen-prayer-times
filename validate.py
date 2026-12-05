@@ -13,6 +13,10 @@ from typing import Any
 
 
 SOURCE_PAGE = "https://www.facebook.com/Bergenmoske.no/"
+NORWEGIAN_MONTH_NAMES = (
+    "", "januar", "februar", "mars", "april", "mai", "juni",
+    "juli", "august", "september", "oktober", "november", "desember",
+)
 TIME_KEYS = ("fajr", "sunrise", "dhohr", "asr", "magrib", "isha")
 TOP_KEYS = {
     "schema_version",
@@ -67,7 +71,11 @@ def validate(data: Any) -> None:
     month = data["month"]
     require(isinstance(year, int) and not isinstance(year, bool) and 2000 <= year <= 2100, "year is invalid")
     require(isinstance(month, int) and not isinstance(month, bool) and 1 <= month <= 12, "month is invalid")
-    require(data["month_name"] == calendar.month_name[month], "month_name does not match month")
+    month_names = {calendar.month_name[month].casefold(), NORWEGIAN_MONTH_NAMES[month]}
+    require(
+        isinstance(data["month_name"], str) and data["month_name"].casefold() in month_names,
+        "month_name does not match month",
+    )
     require(data["source_page"] == SOURCE_PAGE, "source_page is not the official Bergen Moske page")
     require(
         isinstance(data["source_post"], str)
@@ -81,7 +89,8 @@ def validate(data: Any) -> None:
     )
     caption = data["source_caption"]
     require(isinstance(caption, str) and caption.strip() == caption and caption, "source_caption must be non-empty and trimmed")
-    require(calendar.month_name[month].casefold() in caption.casefold(), "source_caption must name the timetable month")
+    caption_words = set(re.findall(r"[^\W\d_]+", caption.casefold()))
+    require(bool(month_names & caption_words), "source_caption must name the timetable month")
     parse_timestamp(data["published_at"], "published_at")
     parse_timestamp(data["verified_at"], "verified_at")
 
